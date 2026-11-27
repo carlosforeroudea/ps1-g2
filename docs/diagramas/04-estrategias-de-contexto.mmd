@@ -1,0 +1,63 @@
+---
+title: 4 · Las cuatro estrategias y su costo — n = 300
+---
+flowchart TB
+    art["Artículo completo<br/>supera 8,3× la ventana del modelo"]
+
+    subgraph lk["Lead-K · 0 invocaciones"]
+        direction TB
+        lk1["Toma las primeras k oraciones"]
+        lk2["Sin modelo generativo"]
+        lk1 --> lk2
+    end
+
+    subgraph tr["Truncamiento · 1 invocación"]
+        direction TB
+        tr1["Recorta a 1.024 tokens<br/>descarta ~87 % del artículo"]
+        tr2["Genera una vez"]
+        tr1 --> tr2
+    end
+
+    subgraph ea["Extractivo-abstractivo · 1 invocación"]
+        direction TB
+        ea1["TextRank sobre similitud coseno<br/>entre oraciones"]
+        ea2["Selecciona las más centrales<br/>hasta llenar la ventana"]
+        ea3["Las devuelve en su ORDEN ORIGINAL"]
+        ea4["Genera una vez"]
+        ea1 --> ea2 --> ea3 --> ea4
+    end
+
+    subgraph mr["Map-reduce · N+1 invocaciones"]
+        direction TB
+        mr1["Fragmenta por tokens<br/>1.024 por fragmento"]
+        mr2["Resume CADA fragmento<br/>~10 invocaciones de media"]
+        mr3["Resume los resúmenes"]
+        mr1 --> mr2 --> mr3
+    end
+
+    art --> lk1
+    art --> tr1
+    art --> ea1
+    art --> mr1
+
+    rlk["R-Lsum 0,307<br/>0,0 s"]
+    rtr["R-Lsum 0,361<br/>6,7 s · BART"]
+    rea["R-Lsum 0,375<br/>6,6 s · BART<br/>ADOPTADA"]
+    rmr["R-Lsum 0,356<br/>33,6 s · BART"]
+
+    lk2 --> rlk
+    tr2 --> rtr
+    ea4 --> rea
+    mr3 --> rmr
+
+    veredicto["Hallazgo principal:<br/>map-reduce cuesta 10× invocaciones y 5–6× latencia,<br/>y NO mejora de forma significativa sobre truncar.<br/>p_Holm = 1,000 en ambas familias · IC95 de la diferencia [−0,007, +0,008]"]
+    rmr -.- veredicto
+
+    classDef ganadora fill:#e6f4ea,stroke:#137333,stroke-width:2px,color:#17202a
+    classDef cara fill:#fce8e6,stroke:#c5221f,color:#17202a
+    classDef base fill:#f1f3f4,stroke:#5f6368,color:#17202a
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    class rea ganadora
+    class rmr cara
+    class rlk base
+    class veredicto apunte

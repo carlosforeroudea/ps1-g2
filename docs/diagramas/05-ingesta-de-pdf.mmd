@@ -1,0 +1,44 @@
+---
+title: 5 · Ingesta de PDF — del archivo al cuerpo del artículo
+---
+flowchart TB
+    pdf["PDF subido<br/>hasta 20 MB"]
+    tiene{"¿Tiene capa<br/>de texto?"}
+
+    extrae["pypdf 6.19.0<br/>extracción por página"]
+    ocrnav["Tesseract.js en el NAVEGADOR<br/>máx. 30 páginas · escala 2<br/>0 s de CPU en el servidor"]
+
+    subgraph limpieza["Limpieza — misma lógica para ambos caminos"]
+        direction TB
+        lig["Deshacer ligaduras tipográficas<br/>ﬁ ﬂ ﬀ → fi fl ff"]
+        enc["Retirar encabezados repetidos<br/>medido: 54 de 55 páginas"]
+        por["Retirar portada<br/>título, autores, filiaciones, correos"]
+        abs["Retirar el abstract<br/>corte en la 1.ª sección"]
+        bib["Retirar bibliografía y anexos"]
+        une["Unir guiones de fin de línea<br/>usando el vocabulario del propio documento"]
+        lig --> enc --> por --> abs --> bib --> une
+    end
+
+    contrato["Texto plano SIN saltos de línea<br/>contrato con el segmentador de oraciones"]
+    editable["Campo editable<br/>el usuario corrige antes de enviar"]
+    informe["Informe de limpieza visible<br/>cuántas líneas se descartaron y por qué"]
+    modelo["Resumen"]
+
+    pdf --> tiene
+    tiene -- "sí" --> extrae --> lig
+    tiene -- "no · menos de 40 palabras/página" --> ocrnav --> lig
+    une --> contrato --> editable --> modelo
+    une --> informe
+
+    medido["Medido sobre el artículo de PEGASUS, 55 páginas:<br/>54.933 palabras extraídas → 5.494 tras limpiar<br/>el 90 % del texto extraído NO es el artículo"]
+    limpieza -.- medido
+
+    biblio["pdfplumber con parámetros por defecto perdía<br/>el 84 % de las palabras: se descartó por medición,<br/>no por preferencia."]
+    extrae -.- biblio
+
+    classDef cliente fill:#e8f0fe,stroke:#1967d2,color:#17202a
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    classDef clave fill:#e6f4ea,stroke:#137333,stroke-width:2px,color:#17202a
+    class ocrnav,editable cliente
+    class medido,biblio apunte
+    class contrato clave

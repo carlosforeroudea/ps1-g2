@@ -1,0 +1,85 @@
+---
+title: 3 · Abstracciones centrales — dos protocolos y el dominio
+---
+classDiagram
+    direction LR
+
+    class SummarizerModel {
+        <<Protocol>>
+        +context_window: int
+        +name: str
+        +count_tokens(text) int
+        +truncate(text, max_tokens) str
+        +generate(text, max_new_tokens) str
+    }
+
+    class ContextStrategy {
+        <<Protocol>>
+        +name: str
+        +summarize(document, model) str
+    }
+
+    class HFSummarizer {
+        +checkpoint: str
+        +device: str
+        +num_beams: int
+    }
+
+    class LeadK {
+        +invocaciones_al_modelo: 0
+        +k: int
+    }
+    class Truncation {
+        +invocaciones_al_modelo: 1
+        +max_new_tokens: int
+    }
+    class MapReduce {
+        +invocaciones_al_modelo: N_mas_1
+        +chunk_tokens: int
+    }
+    class ExtractiveAbstractive {
+        +invocaciones_al_modelo: 1
+        +similitud: str
+        +modelo_embeddings: str
+    }
+
+    class Document {
+        <<frozen dataclass>>
+        +doc_id: str
+        +sections: tuple
+        +reference_summary: str
+    }
+    class Section {
+        <<frozen dataclass>>
+        +title: str
+        +text: str
+    }
+    class CostMetrics {
+        <<frozen dataclass>>
+        +latency_seconds: float
+        +peak_memory_mb: float
+        +model_calls: int
+        +input_tokens: int
+        +output_tokens: int
+    }
+    class SummaryResult {
+        <<frozen dataclass>>
+        +summary: str
+        +model_name: str
+        +strategy_name: str
+        +compression_ratio() float
+    }
+
+    SummarizerModel <|.. HFSummarizer : implementa
+    ContextStrategy <|.. LeadK : implementa
+    ContextStrategy <|.. Truncation : implementa
+    ContextStrategy <|.. MapReduce : implementa
+    ContextStrategy <|.. ExtractiveAbstractive : implementa
+
+    ContextStrategy ..> SummarizerModel : recibe por inyección
+    ContextStrategy ..> Document : resume
+    Document *-- Section : contiene
+    SummaryResult *-- CostMetrics : incluye siempre
+
+    note for SummarizerModel "context_window y count_tokens son su razón de ser: sin ellos, añadir LED obligaría a tocar las cuatro estrategias."
+    note for SummaryResult "RT-2 por construcción: no existe ruta que devuelva un resumen sin sus medidas de costo."

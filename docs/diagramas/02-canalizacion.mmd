@@ -1,0 +1,35 @@
+---
+title: 2 · Canalización de referencia — el modelo vive dentro de la estrategia
+---
+flowchart TB
+    doc["Document<br/>~7.800 tokens de media"]
+
+    subgraph instr["Instrumentación — envuelve la estrategia COMPLETA"]
+        direction TB
+        subgraph estrategia["ContextStrategy · orquesta el flujo"]
+            direction TB
+            adapta["Fragmenta · selecciona · trunca<br/>según su propia lógica"]
+            modelo["SummarizerModel<br/>ventana de 1.024 tokens"]
+            adapta -- "invoca 0..N+1 veces" --> modelo
+            modelo -- "texto generado" --> adapta
+        end
+    end
+
+    res["SummaryResult<br/>resumen + CostMetrics"]
+    evalua["Evaluación experimental<br/>ROUGE · BERTScore · BLEU"]
+    web["Plataforma web<br/>muestra el costo al usuario"]
+
+    doc --> adapta
+    estrategia --> res
+    res --> evalua
+    res --> web
+
+    porque["Por qué importa el anidamiento:<br/>• Si la instrumentación rodeara el MODELO, map-reduce<br/>&nbsp;&nbsp;reportaría 1 de N invocaciones y la comparación<br/>&nbsp;&nbsp;entre celdas sería inválida.<br/>• model_calls delata la aridad de cada estrategia."]
+    instr -.- porque
+
+    classDef nucleo fill:#e6f4ea,stroke:#137333,color:#17202a
+    classDef medida fill:#fce8e6,stroke:#c5221f,color:#17202a
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    class adapta,modelo nucleo
+    class res medida
+    class porque apunte

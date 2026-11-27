@@ -1,0 +1,43 @@
+---
+title: 7 · Integración y despliegue continuo
+---
+flowchart LR
+    dev["Desarrollo local<br/>uv · pytest · ruff"]
+    repo[("GitHub<br/>resumidor-proyecto-integrador")]
+
+    subgraph acciones["GitHub Actions · al empujar a main"]
+        direction TB
+        pruebas["Pruebas y lint<br/>61 pruebas"]
+        auth["Autenticación con GCP<br/>credentials_json"]
+        build["Construcción de la imagen"]
+        push["Publicación en Artifact Registry"]
+        deploy["gcloud run deploy"]
+        pruebas --> auth --> build --> push --> deploy
+    end
+
+    subgraph imagen["Orden de capas del Dockerfile"]
+        direction TB
+        i1["1 · Dependencias del sistema"]
+        i2["2 · Dependencias de Python"]
+        i3["3 · Pesos del modelo desde HF Hub<br/>~1,5 GB · horneados en la imagen"]
+        i4["4 · Código de la aplicación"]
+        i1 --> i2 --> i3 --> i4
+    end
+
+    ar[("Artifact Registry<br/>us-central1")]
+    run["Cloud Run<br/>nueva revisión · 100 % del tráfico"]
+
+    dev --> repo --> pruebas
+    build -.- imagen
+    push --> ar --> deploy --> run
+
+    orden["Los pesos se hornean ANTES de copiar el código<br/>para que un cambio de código no invalide esa capa.<br/>Por sí solo no acelera nada: el ahorro exige caché<br/>entre construcciones (cloudbuild con --cache-from),<br/>que es trabajo PENDIENTE."]
+    imagen -.- orden
+
+    sinpesos["Sin pesos horneados, el primer arranque los descarga<br/>y el usuario espera. Con ellos, el arranque en frío<br/>medido es de 2 min 25 s."]
+    i3 -.- sinpesos
+
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    classDef nube fill:#e6f4ea,stroke:#137333,color:#17202a
+    class orden,sinpesos apunte
+    class ar,run nube

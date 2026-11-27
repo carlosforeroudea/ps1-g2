@@ -1,0 +1,50 @@
+---
+title: 6 · Flujo experimental — de los 6.440 artículos a la decisión
+---
+flowchart TB
+    corpus[("ccdv/arxiv-summarization<br/>partición de prueba · 6.440 artículos")]
+    eda["EDA de longitud<br/>99,1 % excede la ventana de BART"]
+    muestra["Muestreo estratificado<br/>300 artículos · 75 por cuartil<br/>semilla 20262"]
+
+    subgraph factorial["Factorial · 8 configuraciones declarativas en YAML"]
+        direction LR
+        c1["truncation<br/>BART · PEGASUS"]
+        c2["map_reduce<br/>BART · PEGASUS"]
+        c3["extractive_abstractive<br/>BART · PEGASUS"]
+        c4["lead_k<br/>sin modelo"]
+        c5["control_longt5<br/>sin ajuste"]
+    end
+
+    runner["runner.ejecutar<br/>escritura incremental por documento"]
+    jsonl[("Resultados en JSONL<br/>2.400 filas · una por documento y configuración")]
+
+    calidad["Calidad<br/>ROUGE-1 · ROUGE-2 · ROUGE-Lsum<br/>BERTScore · BLEU"]
+    costo["Costo<br/>latencia p50/p95 · memoria pico<br/>invocaciones · compresión"]
+
+    pareadas["Wilcoxon pareado por documento<br/>+ corrección de Holm"]
+    decision["Decisión: extractivo-abstractivo · BART<br/>97 % del R-Lsum del mejor, al 60 % de la latencia"]
+
+    led["LED · referencia parcial<br/>n = 30 · 18,4 GB · p95 de 34 min<br/>INCOMPLETO: no comparable"]
+
+    corpus --> eda --> muestra
+    muestra --> factorial
+    factorial --> runner --> jsonl
+    jsonl --> calidad --> pareadas
+    jsonl --> costo --> pareadas
+    pareadas --> decision
+    muestra -. "corrida aparte" .-> led
+
+    cadena["Cadena de reproducibilidad:<br/>uv.lock → config.yaml + semilla 20262 → fila por documento<br/>→ tests pareados auditables"]
+    runner -.- cadena
+
+    porpares["Se emparejó por documento porque las 8 configuraciones<br/>procesan LOS MISMOS 300 artículos: así se elimina la<br/>variabilidad por dificultad del texto, que es mayor que<br/>las diferencias entre configuraciones."]
+    pareadas -.- porpares
+
+    classDef datos fill:#e8f0fe,stroke:#1967d2,color:#17202a
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    classDef final fill:#e6f4ea,stroke:#137333,stroke-width:2px,color:#17202a
+    classDef parcial fill:#f1f3f4,stroke:#5f6368,stroke-dasharray:4 3,color:#17202a
+    class corpus,jsonl datos
+    class cadena,porpares apunte
+    class decision final
+    class led parcial

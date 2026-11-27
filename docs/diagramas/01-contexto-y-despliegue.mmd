@@ -1,0 +1,44 @@
+---
+title: 1 · Contexto y despliegue — arquitectura construida
+---
+flowchart TB
+    usuario(["Investigador"])
+
+    subgraph navegador["Navegador del usuario"]
+        direction TB
+        ui["Interfaz<br/>HTML + CSS + JS, sin framework"]
+        pdfjs["PDF.js 4.10.38<br/>previsualización de páginas"]
+        ocr["Tesseract.js 6.0.1<br/>OCR en el cliente"]
+    end
+
+    subgraph gcp["Google Cloud · us-central1"]
+        direction TB
+        subgraph run["Cloud Run · resumidor-web"]
+            direction TB
+            api["FastAPI<br/>rutas y validación"]
+            lim["Limitador de uso<br/>cubo de fichas · 10/min, ráfaga 5"]
+            svc["Resumidor<br/>modelo y estrategia cargados una vez"]
+        end
+        ar[("Artifact Registry<br/>imagen con los pesos horneados")]
+    end
+
+    usuario --> ui
+    ui --> pdfjs
+    ui -. "solo si el PDF no trae capa de texto" .-> ocr
+    ocr -. "POST /api/texto-reconocido" .-> api
+    ui -- "POST /api/pdf · /api/resumir" --> api
+    api --> lim
+    lim -- "429 + Retry-After si excede" --> ui
+    lim -- "dentro de cuota" --> svc
+    svc -- "resumen + CostMetrics" --> ui
+    ar -- "revisión desplegada" --> run
+
+    nota["min=0 · max=2 · concurrencia=1<br/>timeout 300 s · CPU siempre asignada<br/>En reposo: 0 instancias, costo 0"]
+    run -.- nota
+
+    classDef cliente fill:#e8f0fe,stroke:#1967d2,color:#17202a
+    classDef nube fill:#e6f4ea,stroke:#137333,color:#17202a
+    classDef apunte fill:#fff8e1,stroke:#b06000,color:#17202a
+    class ui,pdfjs,ocr cliente
+    class api,lim,svc,ar nube
+    class nota apunte
