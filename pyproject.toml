@@ -24,6 +24,11 @@ dependencies = [
     "evaluate>=0.4",
     "rouge-score>=0.1.2",
     "bert-score>=0.3.13",
+    # Embeddings estáticos para la variante semántica de la etapa extractiva.
+    # Es una tabla de búsqueda destilada de un transformer: codificar cuesta
+    # lo mismo que el TF-IDF, que es lo que permite compararlos como dos
+    # celdas del mismo experimento.
+    "model2vec>=0.3",
     # Análisis y estadística (tests pareados del ADR-000)
     "numpy>=1.26",
     "pandas>=2.2",
@@ -33,6 +38,7 @@ dependencies = [
     "pyyaml>=6.0",
     "pydantic>=2.7",
     "typer>=0.12",
+    "sacrebleu>=2.6.0",
 ]
 
 [dependency-groups]

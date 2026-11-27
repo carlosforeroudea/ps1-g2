@@ -1,0 +1,54 @@
+# Celda del factorial: extractivo-abstractivo × BART, con centralidad SEMÁNTICA.
+#
+# Idéntica a `extractive_abstractive_bart` salvo en cómo TextRank mide el
+# parecido entre oraciones: en vez de coseno sobre TF-IDF —que es léxico y
+# puntúa 0 entre dos frases que dicen lo mismo con otras palabras— usa
+# embeddings estáticos de Model2Vec.
+#
+# Medido sobre un par de paráfrasis real: TF-IDF 0,000 · embeddings 0,414.
+#
+# El costo no es el obstáculo: en caliente, de 1,4 a 1,9 veces el TF-IDF
+# sobre 260-1000 oraciones, es decir milisegundos frente a los ~20 s de la
+# generación. El modelo pesa 62 MB y es una tabla de búsqueda, no un
+# transformer.
+#
+# La pregunta abierta: el corpus está en minúsculas y con marcadores `@xmath`
+# y `@xcite`, y un modelo entrenado sobre inglés normal puede tratarlos peor
+# que el TF-IDF. Por eso es una celda experimental y no un cambio en
+# producción.
+
+id: extractive_abstractive_bart_emb
+
+model:
+  kind: bart
+  checkpoint: facebook/bart-large-cnn
+  device: auto
+  num_beams: 4
+  generation:
+    # Política IDÉNTICA a las demás celdas (ver truncation_bart.yaml).
+    min_new_tokens: 150
+    length_penalty: 1.0
+    no_repeat_ngram_size: 3
+
+strategy:
+  kind: extractive_abstractive
+  max_new_tokens: 400
+  min_palabras: 5
+  # La única diferencia con `extractive_abstractive_bart`. El resto de la
+  # celda —modelo, muestra, semilla, política de generación— es idéntico, para
+  # que la comparación aísle la forma de medir el parecido entre oraciones.
+  similitud: embeddings
+  modelo_embeddings: minishlab/potion-base-8M
+
+sample:
+  dataset: ccdv/arxiv-summarization
+  config: section
+  split: test
+  n: 300
+  seed: 20262
+  muestreo: estratificado
+  estratos: 4
+
+metrics:
+  quality: [rouge1, rouge2, rougeLsum, bertscore]
+  cost: [latency_p50, latency_p95, peak_memory_mb, compression_ratio]
